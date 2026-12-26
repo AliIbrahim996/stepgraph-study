@@ -31,11 +31,17 @@ jobs:
           source "$RUNNER_TEMP/emsdk/emsdk_env.sh"
           emcmake cmake -S . -B build/wasm -DCMAKE_BUILD_TYPE=Release
           cmake --build build/wasm
+      - run: npm ci
       - run: npm run build
       - run: npm test
       - uses: actions/upload-artifact@v4
         with:
           name: www
+          path: www
+      - run: node tools/build.js --device
+      - uses: actions/upload-artifact@v4
+        with:
+          name: www-device-test
           path: www
 
   android:
@@ -65,12 +71,21 @@ jobs:
         with:
           name: stepgraph-study-debug-apk
           path: android/app/build/outputs/apk/debug/app-debug.apk
+      - run: rm -r www
+      - uses: actions/download-artifact@v4
+        with:
+          name: www-device-test
+          path: www
+      - run: npx cap sync android
+      - name: Build with the device test
+        working-directory: android
+        run: ./gradlew assembleDebug --no-daemon
       - name: Let the emulator use hardware acceleration
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
-      - name: Open the app in an emulator with no network
+      - name: Play every lesson in an emulator with no network
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 35
@@ -97,7 +112,7 @@ jobs:
           cache: npm
       - uses: actions/download-artifact@v4
         with:
-          name: www
+          name: www-device-test
           path: www
       - run: npm ci
       - run: npx cap sync ios
@@ -106,7 +121,7 @@ jobs:
           xcodebuild build -project ios/App/App.xcodeproj -scheme App -configuration Debug
           -sdk iphonesimulator -destination 'generic/platform=iOS Simulator'
           -derivedDataPath build/ios CODE_SIGNING_ALLOWED=NO
-      - name: Open the app in a simulator
+      - name: Play every lesson in a simulator
         run: bash tests/smoke-ios.sh
       - uses: actions/upload-artifact@v4
         if: always()
