@@ -3,8 +3,8 @@
 An Android and iPhone app for studying algorithms step by step, with no connection needed. It is
 built on [Stepgraph](https://github.com/AliIbrahim996/stepgraph).
 
-**Status:** in development. The app opens the Stepgraph simulator offline, in English and Arabic.
-Lessons and quizzes are [next](https://github.com/AliIbrahim996/stepgraph-study/issues).
+**Status:** in development. The app has 27 lessons, the Stepgraph simulator and its real-world
+examples, all offline, in English and Arabic. Quizzes are [next](https://github.com/AliIbrahim996/stepgraph-study/issues).
 
 ## How it fits together
 
@@ -14,9 +14,9 @@ Lessons and quizzes are [next](https://github.com/AliIbrahim996/stepgraph-study/
 | `app` | The app's own pages, styles and scripts |
 | `tools/build.js` | Builds `www/` from the two above |
 | `android`, `ios` | The phone projects, made by [Capacitor](https://capacitorjs.com) |
-| `tests` | Checks of `www/`, and scripts that open the app in an emulator or simulator |
+| `tests` | Checks of `www/`, and a device test that plays every lesson in an emulator or simulator |
 
-The app loads nothing from the internet: a Content-Security-Policy on every simulator page blocks
+The app loads nothing from the internet: a Content-Security-Policy on every screen blocks
 other hosts. "Report a bug" opens the phone's browser.
 
 ## Build
@@ -40,6 +40,9 @@ npm test
 `npm run sync` builds `www/` and copies it into both phone projects. Then open `android` in Android
 Studio, or `ios/App/App.xcodeproj` in Xcode (Mac only). CI builds both on every pull request and
 attaches the Android debug app.
+
+`node tools/build.js --device` builds an app that starts by testing itself: it plays all lessons and
+runs all algorithms in both languages, logs the result, and then opens as usual.
 
 ## Update Stepgraph
 

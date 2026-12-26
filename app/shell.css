@@ -1,16 +1,138 @@
-/* What the app changes on top of Stepgraph's own style.css. */
-
-/* Keep clear of the status bar, the notch and the home indicator. Capacitor sets the
-   --safe-area-inset-* variables on Android versions whose web view reports env() wrongly. */
+/* The app's own screens, and what it changes on top of Stepgraph's style.css, landing.css and
+   lesson.css. The insets keep clear of the status bar, the notch and the home indicator. */
 :root {
-  --inset-top: var(--safe-area-inset-top, env(safe-area-inset-top, 0px));
-  --inset-right: var(--safe-area-inset-right, env(safe-area-inset-right, 0px));
-  --inset-bottom: var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px));
-  --inset-left: var(--safe-area-inset-left, env(safe-area-inset-left, 0px));
+  --inset-top: env(safe-area-inset-top, 0px);
+  --inset-right: env(safe-area-inset-right, 0px);
+  --inset-bottom: env(safe-area-inset-bottom, 0px);
+  --inset-left: env(safe-area-inset-left, 0px);
+  --tabs-height: 58px;
 }
-body {
-  padding: 0 var(--inset-right) var(--inset-bottom) var(--inset-left);
+html:not(.embed) body {
+  min-height: 100dvh;
+  padding: 0 var(--inset-right) calc(var(--tabs-height) + var(--inset-bottom)) var(--inset-left);
   -webkit-tap-highlight-color: transparent;
 }
-/* The header sticks to the top, so it is the header that reaches under the status bar. */
-header.top { padding-top: calc(10px + var(--inset-top)); }
+
+/* ---- The bar at the top: a back button when there is somewhere to go back to, and the title */
+
+html header.top {
+  flex-wrap: nowrap;
+  gap: 8px;
+  min-height: 52px;
+  padding: calc(4px + var(--inset-top)) 12px 4px;
+}
+/* The simulator's own header stays in the page, because its script needs the buttons in it. */
+.studySimulator header.top > :not(.barBack, .barTitle) { display: none; }
+.barBack {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--text);
+}
+.barBack[hidden] { display: none; }
+.barBack svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+html[dir="rtl"] .barBack svg { transform: scaleX(-1); }
+.barTitle { min-width: 0; margin: 0; padding-inline-start: 6px; font: 700 18px/1.25 var(--font-head); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.barBack:not([hidden]) + .barTitle { padding-inline-start: 0; }
+
+/* ---- The tabs at the bottom */
+
+.studyTabs {
+  position: fixed;
+  z-index: 30;
+  inset: auto 0 0;
+  display: flex;
+  padding: 0 var(--inset-right) var(--inset-bottom) var(--inset-left);
+  background: var(--surface);
+  border-top: 1px solid var(--border);
+}
+html.embed .studyTabs { display: none; }
+.studyTabs a {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  height: var(--tabs-height);
+  color: var(--muted);
+  font: 600 12px/1.2 var(--font-body);
+  text-decoration: none;
+}
+.studyTabs svg { width: 23px; height: 23px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+.studyTabs a[aria-current] { color: var(--accent-ink); }
+
+/* ---- Home */
+
+.studyMain { max-width: 720px; margin: 0 auto; padding: 14px 16px 28px; }
+.studyIntro h1 { margin: 6px 0 6px; font: 800 28px/1.1 var(--font-head); letter-spacing: -0.03em; }
+.studyIntro p { margin: 0; color: var(--muted); }
+.studyChapter h2 { display: flex; gap: 8px; margin: 26px 0 8px; font: 600 13px var(--font-mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+.studyChapter h2 span { color: var(--accent-ink); }
+.studyChapter ol { margin: 0; padding: 0; list-style: none; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); }
+.studyChapter li + li { border-top: 1px solid var(--border); }
+.studyChapter a {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 52px;
+  padding: 8px 14px;
+  color: var(--text);
+  font-weight: 600;
+  text-decoration: none;
+}
+.studyChapter a:active { background: var(--surface-2); }
+.studyCount { flex: none; font: 14px var(--font-mono); color: var(--muted); }
+.done .studyCount { color: var(--accent-ink); }
+
+/* Arabic letters join, so they take no letter spacing. */
+html[dir="rtl"] .studyIntro h1, html[dir="rtl"] .studyChapter h2 { letter-spacing: 0; }
+
+/* ---- Settings */
+
+.studySetting { margin: 0 0 14px; padding: 14px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); }
+.studySetting h2 { margin: 0 0 10px; font: 700 17px var(--font-head); }
+.studySetting p { margin: 0 0 10px; color: var(--muted); }
+.studySetting p:last-child { margin: 0; }
+.studyChoice { display: flex; gap: 6px; }
+.studyChoice button, .studySetting > button {
+  flex: 1;
+  min-height: 46px;
+  padding: 6px 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
+  background: var(--surface-2);
+  color: var(--text);
+  font: 600 15px/1.25 var(--font-body);
+}
+.studySetting > button { width: 100%; }
+.studyChoice button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
+.studySetting a { display: inline-flex; align-items: center; min-height: 44px; color: var(--accent-ink); }
+
+/* ---- Lesson */
+
+.studyLesson main { padding: 0 12px; }
+.studyLesson .learnPage { margin: 0 auto; padding: 10px 0 28px; }
+.studyLesson .lesson { margin: 0 0 20px; }
+.studyLesson .lessonBar h2 { display: none; }
+.studyLesson .lessonBar { justify-content: space-between; }
+.studyLesson .courseButton, .studyLesson .lessonOpen { display: inline-flex; align-items: center; min-height: 44px; font-size: 14px; }
+.studyLesson .lessonNav .button { justify-content: center; min-height: 46px; font-size: 15px; }
+.studyLesson .lessonPill { height: 44px; min-width: 44px; justify-content: center; font-size: 14px; }
+/* The scene is small on a phone, so Replay goes below it instead of on top. */
+.studyLesson .lessonStage { aspect-ratio: auto; padding-bottom: 52px; }
+.studyLesson .lessonScene { position: static; display: block; height: auto; aspect-ratio: 900 / 520; }
+.studyLesson .lessonReplay { bottom: 4px; min-height: 44px; font-size: 14px; }
+.studyLesson .lessonCount, .studyLesson .courseCount, .studyLesson .courseProgress, .studyLesson .linkButton { font-size: 14px; }
+.studyLesson .linkButton { min-height: 44px; }
+.studyLesson .courseChapter a { align-items: center; min-height: 44px; }
+.studyLesson .related a { display: inline-flex; align-items: center; min-height: 40px; }
+.course { padding: var(--inset-top) 0 var(--inset-bottom); }
+.courseHead .iconButton { min-width: 44px; min-height: 44px; }

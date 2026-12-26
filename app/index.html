@@ -5,12 +5,12 @@
   <title>Stepgraph Study</title>
   <style>html { background: #121317; }</style>
   <script>
-    // The app starts here: open the simulator in the language chosen last, else the phone's.
+    // The app starts here: open the home screen in the language chosen last, else the phone's.
     (function () {
       let language = null;
       try { language = localStorage.getItem('study-language'); } catch (e) { /* storage blocked */ }
       if (language !== 'ar' && language !== 'en') language = /^ar\b/i.test(navigator.language) ? 'ar' : 'en';
-      location.replace(language === 'ar' ? 'ar/app.html' : 'app.html');
+      location.replace(language === 'ar' ? 'ar/home.html' : 'home.html');
     })();
   </script>
 </head>

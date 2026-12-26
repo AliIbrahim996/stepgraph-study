@@ -1,0 +1,105 @@
+<!doctype html>
+<!-- The device test: `node tools/build.js --device` makes the app start here. It opens every
+     screen in a frame, plays every lesson through its steps in both languages, runs every
+     algorithm, logs the result for tests/smoke-*.sh, and then opens the app as usual. -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Device test</title>
+  <style>html, body { margin: 0; height: 100%; } iframe { width: 100%; height: 100%; border: 0; display: block; }</style>
+</head>
+<body>
+<iframe id="frame"></iframe>
+<script>
+'use strict';
+const frame = document.getElementById('frame');
+const problems = [];
+const fail = message => { problems.push(message); console.log(`DEVICE_TEST problem: ${message}`); };
+const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+
+async function until(check, ms = 20000) {
+  for (const end = Date.now() + ms; Date.now() < end; await wait(25)) {
+    try { const value = check(); if (value) return value; } catch (error) { /* the page is still loading */ }
+  }
+  return null;
+}
+
+let opened = 0;
+async function open(url) {
+  const old = frame.contentDocument;
+  frame.src = `${url.split('#')[0]}?test=${++opened}${url.includes('#') ? '#' + url.split('#')[1] : ''}`;
+  await until(() => frame.contentDocument !== old && frame.contentDocument.readyState === 'complete' && frame.contentWindow.STUDY);
+  const win = frame.contentWindow;
+  if (!win.STUDY) fail(`${url} did not load`);
+  win.addEventListener('error', event => fail(`${url}: ${event.message}`));
+  return win;
+}
+function fits(win, where) {
+  const { scrollWidth, clientWidth } = win.document.documentElement;
+  if (scrollWidth > clientWidth) fail(`${where} is ${scrollWidth - clientWidth} px too wide`);
+}
+
+async function lesson(url) {
+  const win = await open(url), doc = win.document;
+  if (!await until(() => doc.getElementById('lesson').classList.contains('sceneReady'))) { fail(`${url}: the scene did not start`); return; }
+  const data = JSON.parse(doc.getElementById('lessonData').textContent);
+  const scene = doc.getElementById('lessonScene').contentWindow.STEPGRAPH_EMBED;
+  for (let step = 1; step <= data.steps.length; step++) {
+    if (step > 1) doc.getElementById('lessonNext').click();
+    const card = await until(() => doc.querySelector(`.lessonStep[data-step="${step}"]:not([hidden]) h3`), 3000);
+    if (!card || doc.querySelectorAll('.lessonStep:not([hidden])').length !== 1) fail(`${url}: step ${step} does not open`);
+    if (data.steps[step - 1].to >= scene.steps()) fail(`${url}: step ${step} is outside the run`);
+  }
+  fits(win, url);
+}
+
+async function simulator(dir) {
+  const win = await open(`${dir}app.html`), doc = win.document;
+  await until(() => doc.querySelectorAll('.algoItem').length);
+  const ids = [...doc.querySelectorAll('.algoItem')].map(item => item.dataset.algo);
+  for (const id of ids) {
+    doc.querySelector(`.algoItem[data-algo="${id}"]`).click();
+    doc.getElementById('run').click();
+    if (!doc.getElementById('play') || doc.getElementById('play').disabled) fail(`${dir}app.html: ${id} does not run`);
+    await wait(30);
+    fits(win, `${dir}app.html, ${id}`);
+  }
+  return ids.length;
+}
+
+// The work left and the results so far. The page reloads after every few screens, because each one
+// loads the C++ core and a single page holding them all fills the memory.
+const STATE = 'device-test', BATCH = 6;
+const state = JSON.parse(sessionStorage.getItem(STATE)) || {
+  tasks: [['screens', ''], ['simulator', ''], ['screens', 'ar/'], ['simulator', 'ar/']], problems: [], lessons: 0, runs: 0,
+};
+problems.push(...state.problems);
+
+async function run([what, where]) {
+  if (what === 'lesson') { await lesson(where); state.lessons++; return; }
+  if (what === 'simulator') { state.runs += await simulator(where); return; }
+  const home = await open(`${where}home.html`);
+  fits(home, `${where}home.html`);
+  state.tasks.push(...[...home.document.querySelectorAll('[data-lesson]')].map(a => ['lesson', where + a.getAttribute('href')]));
+  fits(await open(`${where}settings.html`), `${where}settings.html`);
+}
+
+(async () => {
+  for (const task of state.tasks.splice(0, BATCH)) {
+    try { await run(task); } catch (error) { fail(`${task.join(' ')}: ${error && error.stack || error}`); }
+  }
+  if (state.tasks.length) {
+    state.problems = problems;
+    sessionStorage.setItem(STATE, JSON.stringify(state));
+    location.reload();
+    return;
+  }
+  console.log(`DEVICE_TEST ${problems.length ? 'failed' : 'passed'}: ${state.lessons} lessons, ${state.runs} runs, ${problems.length} problems`);
+  localStorage.clear();
+  sessionStorage.clear();
+  if (!new URLSearchParams(location.search).has('stay')) location.replace('start.html');
+})();
+</script>
+</body>
+</html>
