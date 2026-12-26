@@ -17,5 +17,6 @@ for _ in $(seq 1 180); do
 done
 sleep 3
 xcrun simctl io "$DEVICE" screenshot ios-screen.png
+xcrun simctl shutdown "$DEVICE" || true
 if [ -z "${ready:-}" ]; then cat ios-log.txt; echo "The device test did not finish"; exit 1; fi
 grep -a DEVICE_TEST ios-log.txt | grep -q 'DEVICE_TEST passed' || { echo 'The device test found problems'; exit 1; }

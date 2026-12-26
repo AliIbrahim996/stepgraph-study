@@ -68,19 +68,34 @@ async function simulator(dir) {
   return ids.length;
 }
 
+// The work left and the results so far. The page reloads after every few screens, because each one
+// loads the C++ core and a single page holding them all fills the memory.
+const STATE = 'device-test', BATCH = 6;
+const state = JSON.parse(sessionStorage.getItem(STATE)) || {
+  tasks: [['screens', ''], ['simulator', ''], ['screens', 'ar/'], ['simulator', 'ar/']], problems: [], lessons: 0, runs: 0,
+};
+problems.push(...state.problems);
+
+async function run([what, where]) {
+  if (what === 'lesson') { await lesson(where); state.lessons++; return; }
+  if (what === 'simulator') { state.runs += await simulator(where); return; }
+  const home = await open(`${where}home.html`);
+  fits(home, `${where}home.html`);
+  state.tasks.push(...[...home.document.querySelectorAll('[data-lesson]')].map(a => ['lesson', where + a.getAttribute('href')]));
+  fits(await open(`${where}settings.html`), `${where}settings.html`);
+}
+
 (async () => {
-  let lessons = 0, runs = 0;
-  try {
-    for (const dir of ['', 'ar/']) {
-      const home = await open(`${dir}home.html`);
-      const links = [...home.document.querySelectorAll('[data-lesson]')].map(a => dir + a.getAttribute('href'));
-      fits(home, `${dir}home.html`);
-      fits(await open(`${dir}settings.html`), `${dir}settings.html`);
-      for (const link of links) { await lesson(link); lessons++; }
-      runs += await simulator(dir);
-    }
-  } catch (error) { fail(String(error && error.stack || error)); }
-  console.log(`DEVICE_TEST ${problems.length ? 'failed' : 'passed'}: ${lessons} lessons, ${runs} runs, ${problems.length} problems`);
+  for (const task of state.tasks.splice(0, BATCH)) {
+    try { await run(task); } catch (error) { fail(`${task.join(' ')}: ${error && error.stack || error}`); }
+  }
+  if (state.tasks.length) {
+    state.problems = problems;
+    sessionStorage.setItem(STATE, JSON.stringify(state));
+    location.reload();
+    return;
+  }
+  console.log(`DEVICE_TEST ${problems.length ? 'failed' : 'passed'}: ${state.lessons} lessons, ${state.runs} runs, ${problems.length} problems`);
   localStorage.clear();
   sessionStorage.clear();
   if (!new URLSearchParams(location.search).has('stay')) location.replace('start.html');
