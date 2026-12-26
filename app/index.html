@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Stepgraph Study</title>
+  <style>html { background: #121317; }</style>
+  <script>
+    // The app starts here: open the simulator in the language chosen last, else the phone's.
+    (function () {
+      let language = null;
+      try { language = localStorage.getItem('study-language'); } catch (e) { /* storage blocked */ }
+      if (language !== 'ar' && language !== 'en') language = /^ar\b/i.test(navigator.language) ? 'ar' : 'en';
+      location.replace(language === 'ar' ? 'ar/app.html' : 'app.html');
+    })();
+  </script>
+</head>
+<body></body>
+</html>

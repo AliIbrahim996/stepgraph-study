@@ -1,0 +1,16 @@
+/* What the app changes on top of Stepgraph's own style.css. */
+
+/* Keep clear of the status bar, the notch and the home indicator. Capacitor sets the
+   --safe-area-inset-* variables on Android versions whose web view reports env() wrongly. */
+:root {
+  --inset-top: var(--safe-area-inset-top, env(safe-area-inset-top, 0px));
+  --inset-right: var(--safe-area-inset-right, env(safe-area-inset-right, 0px));
+  --inset-bottom: var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px));
+  --inset-left: var(--safe-area-inset-left, env(safe-area-inset-left, 0px));
+}
+body {
+  padding: 0 var(--inset-right) var(--inset-bottom) var(--inset-left);
+  -webkit-tap-highlight-color: transparent;
+}
+/* The header sticks to the top, so it is the header that reaches under the status bar. */
+header.top { padding-top: calc(10px + var(--inset-top)); }
