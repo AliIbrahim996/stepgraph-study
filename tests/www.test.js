@@ -38,7 +38,7 @@ test('nothing is loaded from the internet', () => {
 
 test('every algorithm has a lesson on the home screen, in both languages', async () => {
   const ids = (await catalog).map(a => a.id).sort();
-  assert.strictEqual(ids.length, 27);
+  assert.strictEqual(ids.length, 31);
   for (const home of ['home.html', 'ar/home.html']) {
     assert.deepStrictEqual([...read(home).matchAll(/data-lesson="([^"]+)"/g)].map(m => m[1]).sort(), ids, home);
   }
