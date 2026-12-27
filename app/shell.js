@@ -22,7 +22,7 @@
 
   const TRAIL = 'study-trail', TAB = 'study-tab';
 
-  // home, lesson, simulator, uses or settings. The simulator page shows its examples at #uses.
+  // home, lesson, quiz, simulator, uses or settings. The simulator page shows its examples at #uses.
   const kind = () => (usesView && location.hash === '#uses' ? 'uses' : document.body.dataset.screen);
 
   function address() {
@@ -47,13 +47,14 @@
     else trail.push(here);
     store.set(session, TRAIL, trail);
 
+    const inLearn = here.kind === 'lesson' || here.kind === 'quiz'; // both belong to the Learn tab
     for (const tab of document.querySelectorAll('.studyTabs a')) {
-      const active = tab.dataset.tab === (here.kind === 'lesson' ? 'home' : here.kind);
+      const active = tab.dataset.tab === (inLearn ? 'home' : here.kind);
       if (active) tab.setAttribute('aria-current', 'page'); else tab.removeAttribute('aria-current');
       if (active && document.body.dataset.screen === 'simulator') title.textContent = tab.textContent.trim();
     }
     // A tab needs no back button, unless another screen led to it.
-    back.hidden = trail.length < 2 || (here.kind !== 'lesson' && trail.length < 3);
+    back.hidden = trail.length < 2 || (!inLearn && trail.length < 3);
     return trail;
   }
 
@@ -82,6 +83,25 @@
   if (usesView) new MutationObserver(arrive).observe(usesView, { attributes: true, attributeFilter: ['hidden'] });
   arrive();
 
+  // ---- Quiz scores -------------------------------------------------------------------------------
+  // The last score of each quiz, on this phone only: { bfs: { score: 4, total: 5 } }.
+
+  const SCORES = 'study-quizzes';
+  const local = () => localStorage;
+  function showScores() {
+    const scores = store.get(local, SCORES) || {};
+    for (const place of document.querySelectorAll('[data-quiz-score]')) {
+      const last = scores[place.dataset.quizScore];
+      place.hidden = !last;
+      if (last) place.textContent = `${place.dataset.label} \u2066${last.score}/${last.total}\u2069`;
+    }
+  }
+  function saveScore(id, score, total) {
+    store.set(local, SCORES, { ...store.get(local, SCORES), [id]: { score, total } });
+  }
+  window.addEventListener('pageshow', event => { if (event.persisted) showScores(); });
+  showScores();
+
   // ---- Theme -------------------------------------------------------------------------------------
 
   const THEME = 'stepgraph-theme'; // Stepgraph's own key: 'light', 'dark', or missing for the phone's
@@ -107,5 +127,5 @@
     colourBars();
   }
 
-  window.STUDY = { goBack, follow, savedTheme: saved, THEME };
+  window.STUDY = { goBack, follow, savedTheme: saved, saveScore, THEME, SCORES };
 })();

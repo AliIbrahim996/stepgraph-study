@@ -35,7 +35,12 @@
   const reset = document.getElementById('reset');
   let sure = false;
   reset.addEventListener('click', () => {
-    if (sure) { try { localStorage.removeItem('stepgraph.lessons.v1'); } catch (error) { /* storage blocked */ } }
+    if (sure) {
+      try {
+        localStorage.removeItem('stepgraph.lessons.v1');
+        localStorage.removeItem(STUDY.SCORES);
+      } catch (error) { /* storage blocked */ }
+    }
     reset.textContent = sure ? reset.dataset.done : reset.dataset.sure;
     sure = !sure;
   });

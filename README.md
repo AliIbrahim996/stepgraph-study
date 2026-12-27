@@ -4,7 +4,8 @@ An Android and iPhone app for studying algorithms step by step, with no connecti
 built on [Stepgraph](https://github.com/AliIbrahim996/stepgraph).
 
 **Status:** in development. The app has 47 lessons, the Stepgraph simulator and its real-world
-examples, all offline, in English and Arabic. Quizzes are [next](https://github.com/AliIbrahim996/stepgraph-study/issues).
+examples, all offline, in English and Arabic. The first three lessons have a quiz (BFS, Dijkstra and
+Caesar); the others are [next](https://github.com/AliIbrahim996/stepgraph-study/issues).
 
 ## How it fits together
 
@@ -12,9 +13,10 @@ examples, all offline, in English and Arabic. Quizzes are [next](https://github.
 | --- | --- |
 | `vendor/stepgraph` | Stepgraph, pinned to one commit (git submodule) |
 | `app` | The app's own pages, styles and scripts |
-| `tools/build.js` | Builds `www/` from the two above |
+| `quizzes` | The questions, in English and Arabic ([format](quizzes/README.md)) |
+| `tools/build.js` | Checks the quizzes and builds `www/` from the three above |
 | `android`, `ios` | The phone projects, made by [Capacitor](https://capacitorjs.com) |
-| `tests` | Checks of `www/`, and a device test that plays every lesson in an emulator or simulator |
+| `tests` | Checks of `www/`, and a device test that plays every lesson and quiz in an emulator or simulator |
 
 The app loads nothing from the internet: a Content-Security-Policy on every screen blocks
 other hosts. "Report a bug" opens the phone's browser.
@@ -41,8 +43,8 @@ npm test
 Studio, or `ios/App/App.xcodeproj` in Xcode (Mac only). CI builds both on every pull request and
 attaches the Android debug app.
 
-`node tools/build.js --device` builds an app that starts by testing itself: it plays all lessons and
-runs all algorithms in both languages, logs the result, and then opens as usual.
+`node tools/build.js --device` builds an app that starts by testing itself: it plays all lessons,
+answers all quizzes and runs all algorithms in both languages, logs the result, and then opens as usual.
 
 ## Update Stepgraph
 

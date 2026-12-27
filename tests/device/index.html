@@ -1,7 +1,7 @@
 <!doctype html>
 <!-- The device test: `node tools/build.js --device` makes the app start here. It opens every
-     screen in a frame, plays every lesson through its steps in both languages, runs every
-     algorithm, logs the result for tests/smoke-*.sh, and then opens the app as usual. -->
+     screen in a frame, plays every lesson through its steps and answers every quiz in both
+     languages, runs every algorithm, logs the result for tests/smoke-*.sh, and then opens the app as usual. -->
 <html lang="en">
 <head>
   <meta charset="utf-8">
@@ -47,11 +47,33 @@ async function lesson(url) {
   const scene = doc.getElementById('lessonScene').contentWindow.STEPGRAPH_EMBED;
   for (let step = 1; step <= data.steps.length; step++) {
     if (step > 1) doc.getElementById('lessonNext').click();
-    const card = await until(() => doc.querySelector(`.lessonStep[data-step="${step}"]:not([hidden]) h3`), 3000);
+    const card = await until(() => doc.querySelector(`.lessonStep[data-step="${step}"]:not([hidden]) h3`));
     if (!card || doc.querySelectorAll('.lessonStep:not([hidden])').length !== 1) fail(`${url}: step ${step} does not open`);
     if (data.steps[step - 1].to >= scene.steps()) fail(`${url}: step ${step} is outside the run`);
   }
   fits(win, url);
+}
+
+// Answers every question right, and waits for the scene to reach each answer.
+async function quiz(url) {
+  const win = await open(url), doc = win.document, $ = id => doc.getElementById(id);
+  const { questions } = JSON.parse($('quizData').textContent).quiz;
+  for (const [i, q] of questions.entries()) {
+    const where = `${url}: question ${i + 1}`;
+    if ($('quizAsk').textContent !== q.ask) fail(`${where} does not open`);
+    if ($('quizStage').hidden !== (q.kind !== 'next')) fail(`${where}: the scene is ${$('quizStage').hidden ? 'missing' : 'in the way'}`);
+    if (q.kind === 'next') {
+      if (!await until(() => $('quizStage').classList.contains('sceneReady'))) { fail(`${where}: the scene did not start`); return; }
+      if (q.to >= $('quizScene').contentWindow.STEPGRAPH_EMBED.steps()) fail(`${where} is outside the run`);
+    }
+    $('quizChoices').querySelectorAll('button')[q.answer].click();
+    if (!$('quizChoices').querySelector('.right') || !$('quizWhy').textContent.includes(q.why)) fail(`${where}: the answer is not explained`);
+    fits(win, where);
+    $('quizNext').click();
+  }
+  const saved = JSON.parse(localStorage.getItem('study-quizzes')) || {};
+  if ($('quizResult').hidden || !Object.values(saved).every(s => s.score === s.total)) fail(`${url}: the score is wrong`);
+  fits(win, `${url}, result`);
 }
 
 async function simulator(dir) {
@@ -72,16 +94,19 @@ async function simulator(dir) {
 // loads the C++ core and a single page holding them all fills the memory.
 const STATE = 'device-test', BATCH = 6;
 const state = JSON.parse(sessionStorage.getItem(STATE)) || {
-  tasks: [['screens', ''], ['simulator', ''], ['screens', 'ar/'], ['simulator', 'ar/']], problems: [], lessons: 0, runs: 0,
+  tasks: [['screens', ''], ['simulator', ''], ['screens', 'ar/'], ['simulator', 'ar/']], problems: [], lessons: 0, quizzes: 0, runs: 0,
 };
 problems.push(...state.problems);
 
 async function run([what, where]) {
   if (what === 'lesson') { await lesson(where); state.lessons++; return; }
+  if (what === 'quiz') { await quiz(where); state.quizzes++; return; }
   if (what === 'simulator') { state.runs += await simulator(where); return; }
   const home = await open(`${where}home.html`);
   fits(home, `${where}home.html`);
   state.tasks.push(...[...home.document.querySelectorAll('[data-lesson]')].map(a => ['lesson', where + a.getAttribute('href')]));
+  state.tasks.push(...[...home.document.querySelectorAll('[data-quiz-score]')]
+    .map(place => ['quiz', where + place.closest('a').getAttribute('href').replace('index.html', 'quiz.html')]));
   fits(await open(`${where}settings.html`), `${where}settings.html`);
 }
 
@@ -95,7 +120,7 @@ async function run([what, where]) {
     location.reload();
     return;
   }
-  console.log(`DEVICE_TEST ${problems.length ? 'failed' : 'passed'}: ${state.lessons} lessons, ${state.runs} runs, ${problems.length} problems`);
+  console.log(`DEVICE_TEST ${problems.length ? 'failed' : 'passed'}: ${state.lessons} lessons, ${state.quizzes} quizzes, ${state.runs} runs, ${problems.length} problems`);
   localStorage.clear();
   sessionStorage.clear();
   if (!new URLSearchParams(location.search).has('stay')) location.replace('start.html');

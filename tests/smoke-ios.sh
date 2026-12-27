@@ -5,18 +5,24 @@
 set -euo pipefail
 APP=io.github.aliibrahim996.stepgraphstudy
 
+# limit <seconds> <command>: simulator commands sometimes hang on the build machines. macOS has no `timeout`.
+limit() { python3 -c 'import subprocess, sys
+try: sys.exit(subprocess.run(sys.argv[2:], timeout=int(sys.argv[1])).returncode)
+except subprocess.TimeoutExpired as error: sys.exit(str(error))' "$@"; }
+
 DEVICE=$(xcrun simctl list devices available --json \
   | python3 -c 'import json,sys; print(next(d["udid"] for r in json.load(sys.stdin)["devices"].values() for d in r if d["name"].startswith("iPhone")))')
-xcrun simctl boot "$DEVICE" || true
-xcrun simctl bootstatus "$DEVICE" -b
-xcrun simctl install "$DEVICE" build/ios/Build/Products/Debug-iphonesimulator/App.app
+start() { limit 60 xcrun simctl boot "$DEVICE" || true; limit 240 xcrun simctl bootstatus "$DEVICE" -b; }
+start || { echo "The simulator did not start, trying once more"; limit 60 xcrun simctl shutdown "$DEVICE" || true; start; }
+limit 180 xcrun simctl install "$DEVICE" build/ios/Build/Products/Debug-iphonesimulator/App.app
 xcrun simctl launch --console-pty "$DEVICE" "$APP" > ios-log.txt 2>&1 &
-for _ in $(seq 1 180); do
+for _ in $(seq 1 330); do
   if grep -a "DEVICE_TEST \(passed\|failed\)" ios-log.txt; then ready=1; break; fi
   sleep 2
 done
 sleep 3
-xcrun simctl io "$DEVICE" screenshot ios-screen.png
-xcrun simctl shutdown "$DEVICE" || true
+limit 60 xcrun simctl io "$DEVICE" screenshot ios-screen.png || true
+limit 60 xcrun simctl shutdown "$DEVICE" || true
 if [ -z "${ready:-}" ]; then cat ios-log.txt; echo "The device test did not finish"; exit 1; fi
+grep -a "DEVICE_TEST problem" ios-log.txt || true
 grep -a DEVICE_TEST ios-log.txt | grep -q 'DEVICE_TEST passed' || { echo 'The device test found problems'; exit 1; }
