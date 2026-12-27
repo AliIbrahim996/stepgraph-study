@@ -47,7 +47,7 @@ async function lesson(url) {
   const scene = doc.getElementById('lessonScene').contentWindow.STEPGRAPH_EMBED;
   for (let step = 1; step <= data.steps.length; step++) {
     if (step > 1) doc.getElementById('lessonNext').click();
-    const card = await until(() => doc.querySelector(`.lessonStep[data-step="${step}"]:not([hidden]) h3`), 3000);
+    const card = await until(() => doc.querySelector(`.lessonStep[data-step="${step}"]:not([hidden]) h3`));
     if (!card || doc.querySelectorAll('.lessonStep:not([hidden])').length !== 1) fail(`${url}: step ${step} does not open`);
     if (data.steps[step - 1].to >= scene.steps()) fail(`${url}: step ${step} is outside the run`);
   }

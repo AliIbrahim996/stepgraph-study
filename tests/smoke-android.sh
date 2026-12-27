@@ -19,4 +19,5 @@ done
 sleep 3
 adb exec-out screencap -p > android-screen.png
 if [ -z "${ready:-}" ]; then adb logcat -d | tail -200; echo "The device test did not finish"; exit 1; fi
+adb logcat -d | grep "DEVICE_TEST problem" || true
 adb logcat -d | grep DEVICE_TEST | grep -q 'DEVICE_TEST passed' || { echo 'The device test found problems'; exit 1; }
