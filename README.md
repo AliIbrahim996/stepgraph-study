@@ -3,7 +3,7 @@
 An Android and iPhone app for studying algorithms step by step, with no connection needed. It is
 built on [Stepgraph](https://github.com/AliIbrahim996/stepgraph).
 
-**Status:** in development. The app has 31 lessons, the Stepgraph simulator and its real-world
+**Status:** in development. The app has 35 lessons, the Stepgraph simulator and its real-world
 examples, all offline, in English and Arabic. Quizzes are [next](https://github.com/AliIbrahim996/stepgraph-study/issues).
 
 ## How it fits together
