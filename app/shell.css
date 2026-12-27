@@ -129,7 +129,7 @@ html[dir="rtl"] .studyIntro h1, html[dir="rtl"] .studyChapter h2 { letter-spacin
 /* The scene is small on a phone, so Replay goes below it instead of on top. */
 .studyLesson .lessonStage { aspect-ratio: auto; padding-bottom: 52px; }
 .studyLesson .lessonScene { position: static; display: block; height: auto; aspect-ratio: 900 / 520; }
-.studyLesson .lessonReplay { bottom: 4px; min-height: 44px; font-size: 14px; }
+.studyLesson .lessonReplay { top: auto; right: 12px; bottom: 4px; left: auto; transform: none; min-height: 44px; font-size: 14px; }
 .studyLesson .lessonCount, .studyLesson .courseCount, .studyLesson .courseProgress, .studyLesson .linkButton { font-size: 14px; }
 .studyLesson .linkButton { min-height: 44px; }
 .studyLesson .courseChapter a { align-items: center; min-height: 44px; }
