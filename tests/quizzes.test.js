@@ -9,6 +9,7 @@ const quizzes = load();
 const core = loadCore();
 
 test('every quiz is complete, and its answers match the real runs', async () => {
+  assert.deepStrictEqual((await core).ids.filter(id => !quizzes[id]), [], 'every algorithm has a quiz');
   for (const [id, quiz] of Object.entries(quizzes)) assert.deepStrictEqual(problems(id, quiz, await core), []);
 });
 
@@ -40,4 +41,6 @@ test('the checker finds mistakes', async () => {
 
 test('formulas in Arabic questions stay left to right', () => {
   assert.match(pageData('dijkstra', quizzes.dijkstra, 'ar').questions[1].why, /\u20665 \+ 5 = 10\u2069/);
+  assert.match(pageData('kmeans', quizzes.kmeans, 'ar').questions[0].ask, /\u2066\(41\.6, 39\.6\)\u2069/);
+  assert.deepStrictEqual(pageData('minimax', quizzes.minimax, 'ar').questions[0].choices, ['\u2066-1\u2069', '0', '\u2066+1\u2069', '\u2066+9\u2069']);
 });
