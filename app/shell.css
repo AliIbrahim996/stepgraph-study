@@ -136,3 +136,59 @@ html[dir="rtl"] .studyIntro h1, html[dir="rtl"] .studyChapter h2 { letter-spacin
 .studyLesson .related a { display: inline-flex; align-items: center; min-height: 40px; }
 .course { padding: var(--inset-top) 0 var(--inset-bottom); }
 .courseHead .iconButton { min-width: 44px; min-height: 44px; }
+
+/* ---- Quiz */
+
+.studyName { flex: 1; min-width: 0; }
+.studyScore { flex: none; font: 14px var(--font-mono); color: var(--accent-ink); }
+.quizInvite {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0 0 20px;
+  padding: 12px 14px;
+  border: 1px solid var(--accent);
+  border-radius: 8px;
+  background: var(--accent-soft);
+  color: var(--text);
+  text-decoration: none;
+}
+.quizInvite b { display: block; font: 700 17px/1.3 var(--font-head); }
+.quizInvite small { font-size: 14px; color: var(--muted); }
+.quizInvite .button { flex: none; min-height: 44px; font-size: 15px; }
+.quizBar { height: 4px; background: var(--surface-3); }
+.quizBar span { display: block; height: 100%; width: 0; background: var(--accent); transition: width .3s ease; }
+.studyQuiz .lessonCard[hidden], .studyQuiz .lessonStage[hidden], .studyQuiz .button[hidden] { display: none; }
+.studyQuiz .lessonCard h2 { margin: 0; font: 700 19px/1.4 var(--font-head); letter-spacing: 0; }
+.studyQuiz .lessonCard h2:focus { outline: none; }
+.studyQuiz .lessonCard p { margin: 0; }
+.studyQuiz .lessonCard .button { justify-content: center; min-height: 48px; font-size: 16px; }
+.learnPage .quizChoices { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.learnPage .quizChoices.short { grid-template-columns: 1fr 1fr; }
+.quizChoices button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  min-height: 48px;
+  padding: 8px 14px;
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  background: var(--surface-2);
+  color: var(--text);
+  font: 600 16px/1.35 var(--font-body);
+  text-align: start;
+}
+.quizChoices button:disabled { opacity: .6; }
+.quizChoices .right, .quizChoices .wrong { --mark: #2f9e62; border: 2px solid var(--mark); padding: 7px 13px; }
+.quizChoices .wrong { --mark: #d9534f; }
+.quizChoices button:disabled:is(.right, .wrong) { opacity: 1; }
+.quizChoices button span { color: var(--mark); font-size: 19px; }
+/* Under a picture, long choices make room for the explanation, so the result stays in view. */
+.lessonStage:not([hidden]) ~ .lessonCard .quizChoices:not(.short) li:has(button:disabled:not(.right, .wrong)) { display: none; }
+.quizWhy { line-height: 1.6; }
+.quizWhy:empty { display: none; }
+#quizNext { scroll-margin-bottom: calc(var(--tabs-height) + var(--inset-bottom) + 14px); }
+@media (prefers-reduced-motion: reduce) { .quizBar span { transition: none; } }

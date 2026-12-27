@@ -96,7 +96,7 @@ function appPage({ page, lang, dir, screen, title, styles = [], main, scripts })
   ${themeScript('app.html')}
 ${['style.css', ...styles, 'shell.css'].map(s => `  <link rel="stylesheet" href="${base}${s}">`).join('\n')}
 </head>
-<body class="${screen === 'lesson' ? 'landing learn studyLesson' : `study${screen[0].toUpperCase()}${screen.slice(1)}`}" data-screen="${screen}">
+<body class="${screen === 'lesson' ? 'landing learn studyLesson' : screen === 'quiz' ? 'landing learn studyLesson studyQuiz' : `study${screen[0].toUpperCase()}${screen.slice(1)}`}" data-screen="${screen}">
   <header class="top">
     ${bar(TEXT[lang], title)}
   </header>
@@ -118,12 +118,15 @@ function readCourse(dir) {
   }));
 }
 
-function homePage({ code, dir }, course) {
+// Where the home screen and a lesson show the last score of a quiz. shell.js fills it in.
+const scorePlace = (L, id) => `<span class="studyScore" data-quiz-score="${id}" data-label="${L.quiz}" hidden></span>`;
+
+function homePage({ code, dir }, course, quizzes) {
   const L = TEXT[code], page = `${dir}home.html`;
   const chapters = course.map(c => `    <section class="studyChapter">
       <h2><span>${c.number}</span> ${c.name}</h2>
       <ol>
-${c.lessons.map(l => `        <li><a href="learn/${l.slug}/index.html" data-lesson="${l.id}" data-steps="${l.steps}">${l.name}<span class="studyCount">${l.count}</span></a></li>`).join('\n')}
+${c.lessons.map(l => `        <li><a href="learn/${l.slug}/index.html" data-lesson="${l.id}" data-steps="${l.steps}"><span class="studyName">${l.name}</span>${quizzes[l.id] ? scorePlace(L, l.id) : ''}<span class="studyCount">${l.count}</span></a></li>`).join('\n')}
       </ol>
     </section>`).join('\n');
   write(page, appPage({
@@ -173,7 +176,8 @@ function settingsPage({ code, dir }) {
 // ---- Stepgraph's pages
 
 // A Learn page: the lesson first, then its article as further reading.
-function lessonPage({ code, dir }, lesson) {
+function lessonPage({ code, dir }, lesson, hasQuiz) {
+  const L = TEXT[code];
   const page = `${dir}learn/${lesson.slug}/index.html`;
   let article = find(read(page), /<article class="learnPage">[\s\S]*<\/article>/, 'the article', page)[0];
   const cut = (pattern, what) => { article = replaceOnce(article, pattern, '', what, page); };
@@ -181,11 +185,52 @@ function lessonPage({ code, dir }, lesson) {
   cut(/\s*<h1>[\s\S]*?<\/h1>/, 'the page heading');
   const answer = find(article, /\s*<p class="answer">[\s\S]*?<\/p>/, 'the short answer', page)[0];
   cut(/\s*<p class="answer">[\s\S]*?<\/p>/, 'the short answer');
-  article = replaceOnce(article, /<div class="ctas">/, `${answer.trim()}\n      <div class="ctas">`, 'the buttons', page);
+  const invite = !hasQuiz ? '' : `<a class="quizInvite" href="quiz.html"><span><b>${L.quizInvite}</b><small>${L.quizLength}</small> ${scorePlace(L, lesson.id)}</span><span class="button primary">${L.quizStart}</span></a>\n      `;
+  article = replaceOnce(article, /<div class="ctas">/, `${invite}${answer.trim()}\n      <div class="ctas">`, 'the buttons', page);
   write(page, localLinks(appPage({
     page, lang: code, dir, screen: 'lesson', title: lesson.name, styles: ['landing.css', 'lesson.css'],
     main: `  <main>\n    ${article}\n  </main>`,
   })));
+}
+
+// The quiz of a lesson. Its scene sits in the same stage as the lesson's, styled by lesson.css.
+function quizPage({ code, dir }, lesson, quiz) {
+  const L = TEXT[code], page = `${dir}learn/${lesson.slug}/quiz.html`;
+  const data = {
+    quiz: quizTools.pageData(lesson.id, quiz, code),
+    text: {
+      count: L.quizCount, kindConcept: L.quizConcept, kindNext: L.quizNext, right: L.quizRight, wrong: L.quizWrong,
+      next: L.quizNextButton, finish: L.quizFinish, score: L.quizScore, allRight: L.quizAllRight, good: L.quizGood, again: L.quizAgain,
+    },
+  };
+  write(page, appPage({
+    page, lang: code, dir, screen: 'quiz', title: L.quizTitle.replace('{name}', lesson.name), styles: ['landing.css', 'lesson.css'],
+    main: `  <main>
+    <div class="learnPage"><section class="lesson">
+      <div class="lessonStage" id="quizStage" hidden>
+        <iframe class="lessonScene" id="quizScene" title="${L.quizNext}" tabindex="-1" data-src="${baseOf(page)}${dir}app.html?embed=lesson"></iframe>
+        <p class="lessonFallback" id="quizFallback">${L.quizFallback}</p>
+        <button type="button" class="lessonReplay" id="quizReplay" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.6-5.9M4 4v4.5h4.5" /></svg>${L.quizReplay}</button>
+      </div>
+      <div class="quizBar" aria-hidden="true"><span id="quizBar"></span></div>
+      <div class="lessonCard" id="quizCard">
+        <p class="lessonMeta"><span class="lessonCount" id="quizCount"></span> <span class="lessonTag" id="quizKind"></span></p>
+        <h2 id="quizAsk" tabindex="-1"></h2>
+        <ol class="quizChoices" id="quizChoices"></ol>
+        <p class="quizWhy" id="quizWhy" role="status"></p>
+        <button type="button" class="button primary" id="quizNext" hidden></button>
+      </div>
+      <div class="lessonCard" id="quizResult" hidden>
+        <h2 id="quizScore" tabindex="-1"></h2>
+        <p id="quizNote"></p>
+        <button type="button" class="button primary" id="quizRetry">${L.quizRetry}</button>
+        <a class="button" href="index.html">${L.quizLesson}</a>
+      </div>
+    </section></div>
+  </main>
+  <script type="application/json" id="quizData">${JSON.stringify(data).replaceAll('<', '\\u003c')}</script>`,
+    scripts: ['quiz.js'],
+  }));
 }
 
 function simulatorPage({ code, dir }) {
@@ -210,40 +255,52 @@ function simulatorPage({ code, dir }) {
 
 if (!fs.existsSync(path.join(SITE, 'app.html'))) stop('vendor/stepgraph is empty. Run: git submodule update --init');
 if (!fs.existsSync(path.join(SITE, 'wasm', 'stepgraph.js'))) stop('The C++ core is not built. See "Build" in README.md.');
+const quizTools = require('./quizzes.js'); // reads the Stepgraph files checked above
 for (const key of new Set([...Object.keys(TEXT.en), ...Object.keys(TEXT.ar)])) {
   if (!TEXT.en[key] || !TEXT.ar[key]) stop(`app/text.js: "${key}" is missing in one language`);
 }
 
-fs.rmSync(OUT, { recursive: true, force: true });
-fs.mkdirSync(OUT);
+async function build() {
+  const quizzes = quizTools.load(), core = await quizTools.loadCore();
+  const wrong = Object.entries(quizzes).flatMap(([id, quiz]) => quizTools.problems(id, quiz, core));
+  if (wrong.length) stop(`The quizzes have problems:\n  ${wrong.join('\n  ')}`);
 
-const algorithms = fs.readdirSync(path.join(SITE, 'learn'), { withFileTypes: true }).filter(f => f.isDirectory()).length;
-for (const language of LANGUAGES) {
-  const course = readCourse(language.dir);
-  const lessons = course.flatMap(c => c.lessons);
-  if (lessons.length !== algorithms) stop(`${language.code}: the course lists ${lessons.length} lessons, but Stepgraph has ${algorithms} Learn pages`);
-  homePage(language, course);
-  settingsPage(language);
-  simulatorPage(language);
-  for (const lesson of lessons) lessonPage(language, lesson);
+  fs.rmSync(OUT, { recursive: true, force: true });
+  fs.mkdirSync(OUT);
+
+  const algorithms = fs.readdirSync(path.join(SITE, 'learn'), { withFileTypes: true }).filter(f => f.isDirectory()).length;
+  for (const language of LANGUAGES) {
+    const course = readCourse(language.dir);
+    const lessons = course.flatMap(c => c.lessons);
+    if (lessons.length !== algorithms) stop(`${language.code}: the course lists ${lessons.length} lessons, but Stepgraph has ${algorithms} Learn pages`);
+    homePage(language, course, quizzes);
+    settingsPage(language);
+    simulatorPage(language);
+    for (const lesson of lessons) {
+      lessonPage(language, lesson, Boolean(quizzes[lesson.id]));
+      if (quizzes[lesson.id]) quizPage(language, lesson, quizzes[lesson.id]);
+    }
+  }
+
+  const files = () => fs.readdirSync(OUT, { recursive: true, withFileTypes: true }).filter(f => f.isFile()).map(f => path.join(f.parentPath, f.name));
+
+  for (const item of ['style.css', 'landing.css', 'lesson.css', 'fonts', 'wasm/stepgraph.js']) {
+    fs.cpSync(path.join(SITE, item), path.join(OUT, item), { recursive: true });
+  }
+  // Copy exactly the scripts the pages load.
+  const scripts = new Set(files().filter(f => f.endsWith('.html'))
+    .flatMap(f => [...fs.readFileSync(f, 'utf8').matchAll(/<script src="(?:\.\.\/)*(js\/[^"]+)"/g)].map(m => m[1])));
+  for (const script of scripts) fs.cpSync(path.join(SITE, script), path.join(OUT, script));
+  for (const file of fs.readdirSync(APP)) if (file !== 'text.js') fs.cpSync(path.join(APP, file), path.join(OUT, file));
+  fs.cpSync(path.join(ROOT, 'node_modules/@capacitor/core/dist/capacitor.js'), path.join(OUT, 'capacitor.js'));
+
+  if (process.argv.includes('--device')) {
+    fs.renameSync(path.join(OUT, 'index.html'), path.join(OUT, 'start.html'));
+    fs.cpSync(path.join(ROOT, 'tests', 'device', 'index.html'), path.join(OUT, 'index.html'));
+  }
+
+  const size = files().reduce((sum, f) => sum + fs.statSync(f).size, 0);
+  console.log(`www/ is ready${process.argv.includes('--device') ? ' with the device test' : ''}: ${(size / 1024 / 1024).toFixed(1)} MB`);
 }
 
-const files = () => fs.readdirSync(OUT, { recursive: true, withFileTypes: true }).filter(f => f.isFile()).map(f => path.join(f.parentPath, f.name));
-
-for (const item of ['style.css', 'landing.css', 'lesson.css', 'fonts', 'wasm/stepgraph.js']) {
-  fs.cpSync(path.join(SITE, item), path.join(OUT, item), { recursive: true });
-}
-// Copy exactly the scripts the pages load.
-const scripts = new Set(files().filter(f => f.endsWith('.html'))
-  .flatMap(f => [...fs.readFileSync(f, 'utf8').matchAll(/<script src="(?:\.\.\/)*(js\/[^"]+)"/g)].map(m => m[1])));
-for (const script of scripts) fs.cpSync(path.join(SITE, script), path.join(OUT, script));
-for (const file of fs.readdirSync(APP)) if (file !== 'text.js') fs.cpSync(path.join(APP, file), path.join(OUT, file));
-fs.cpSync(path.join(ROOT, 'node_modules/@capacitor/core/dist/capacitor.js'), path.join(OUT, 'capacitor.js'));
-
-if (process.argv.includes('--device')) {
-  fs.renameSync(path.join(OUT, 'index.html'), path.join(OUT, 'start.html'));
-  fs.cpSync(path.join(ROOT, 'tests', 'device', 'index.html'), path.join(OUT, 'index.html'));
-}
-
-const size = files().reduce((sum, f) => sum + fs.statSync(f).size, 0);
-console.log(`www/ is ready${process.argv.includes('--device') ? ' with the device test' : ''}: ${(size / 1024 / 1024).toFixed(1)} MB`);
+build().catch(error => stop(error.stack));
