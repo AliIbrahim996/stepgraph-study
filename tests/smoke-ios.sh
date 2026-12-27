@@ -10,16 +10,19 @@ limit() { python3 -c 'import subprocess, sys
 try: sys.exit(subprocess.run(sys.argv[2:], timeout=int(sys.argv[1])).returncode)
 except subprocess.TimeoutExpired as error: sys.exit(str(error))' "$@"; }
 
-DEVICE=$(xcrun simctl list devices available --json \
+DEVICE=$(limit 60 xcrun simctl list devices available --json \
   | python3 -c 'import json,sys; print(next(d["udid"] for r in json.load(sys.stdin)["devices"].values() for d in r if d["name"].startswith("iPhone")))')
 start() { limit 60 xcrun simctl boot "$DEVICE" || true; limit 240 xcrun simctl bootstatus "$DEVICE" -b; }
 start || { echo "The simulator did not start, trying once more"; limit 60 xcrun simctl shutdown "$DEVICE" || true; start; }
+echo "The simulator started after $SECONDS s"
 limit 180 xcrun simctl install "$DEVICE" build/ios/Build/Products/Debug-iphonesimulator/App.app
 xcrun simctl launch --console-pty "$DEVICE" "$APP" > ios-log.txt 2>&1 &
-for _ in $(seq 1 330); do
+# The job is stopped after 30 minutes and then keeps no log, so give up well before that.
+while [ $SECONDS -lt "${DEADLINE:-1320}" ]; do
   if grep -a "DEVICE_TEST \(passed\|failed\)" ios-log.txt; then ready=1; break; fi
   sleep 2
 done
+echo "The device test ended after $SECONDS s"
 sleep 3
 limit 60 xcrun simctl io "$DEVICE" screenshot ios-screen.png || true
 limit 60 xcrun simctl shutdown "$DEVICE" || true
