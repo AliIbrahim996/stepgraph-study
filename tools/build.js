@@ -121,12 +121,12 @@ function readCourse(dir) {
 // Where the home screen and a lesson show the last score of a quiz. shell.js fills it in.
 const scorePlace = (L, id) => `<span class="studyScore" data-quiz-score="${id}" data-label="${L.quiz}" hidden></span>`;
 
-function homePage({ code, dir }, course, quizzes) {
+function homePage({ code, dir }, course) {
   const L = TEXT[code], page = `${dir}home.html`;
   const chapters = course.map(c => `    <section class="studyChapter">
       <h2><span>${c.number}</span> ${c.name}</h2>
       <ol>
-${c.lessons.map(l => `        <li><a href="learn/${l.slug}/index.html" data-lesson="${l.id}" data-steps="${l.steps}"><span class="studyName">${l.name}</span>${quizzes[l.id] ? scorePlace(L, l.id) : ''}<span class="studyCount">${l.count}</span></a></li>`).join('\n')}
+${c.lessons.map(l => `        <li><a href="learn/${l.slug}/index.html" data-lesson="${l.id}" data-steps="${l.steps}"><span class="studyName">${l.name}</span>${scorePlace(L, l.id)}<span class="studyCount">${l.count}</span></a></li>`).join('\n')}
       </ol>
     </section>`).join('\n');
   write(page, appPage({
@@ -176,7 +176,7 @@ function settingsPage({ code, dir }) {
 // ---- Stepgraph's pages
 
 // A Learn page: the lesson first, then its article as further reading.
-function lessonPage({ code, dir }, lesson, hasQuiz) {
+function lessonPage({ code, dir }, lesson) {
   const L = TEXT[code];
   const page = `${dir}learn/${lesson.slug}/index.html`;
   let article = find(read(page), /<article class="learnPage">[\s\S]*<\/article>/, 'the article', page)[0];
@@ -185,7 +185,7 @@ function lessonPage({ code, dir }, lesson, hasQuiz) {
   cut(/\s*<h1>[\s\S]*?<\/h1>/, 'the page heading');
   const answer = find(article, /\s*<p class="answer">[\s\S]*?<\/p>/, 'the short answer', page)[0];
   cut(/\s*<p class="answer">[\s\S]*?<\/p>/, 'the short answer');
-  const invite = !hasQuiz ? '' : `<a class="quizInvite" href="quiz.html"><span><b>${L.quizInvite}</b><small>${L.quizLength}</small> ${scorePlace(L, lesson.id)}</span><span class="button primary">${L.quizStart}</span></a>\n      `;
+  const invite = `<a class="quizInvite" href="quiz.html"><span><b>${L.quizInvite}</b><small>${L.quizLength}</small> ${scorePlace(L, lesson.id)}</span><span class="button primary">${L.quizStart}</span></a>\n      `;
   article = replaceOnce(article, /<div class="ctas">/, `${invite}${answer.trim()}\n      <div class="ctas">`, 'the buttons', page);
   write(page, localLinks(appPage({
     page, lang: code, dir, screen: 'lesson', title: lesson.name, styles: ['landing.css', 'lesson.css'],
@@ -262,6 +262,8 @@ for (const key of new Set([...Object.keys(TEXT.en), ...Object.keys(TEXT.ar)])) {
 
 async function build() {
   const quizzes = quizTools.load(), core = await quizTools.loadCore();
+  const missing = core.ids.filter(id => !quizzes[id]);
+  if (missing.length) stop(`These algorithms have no quiz: ${missing.join(', ')}. See quizzes/README.md.`);
   const wrong = Object.entries(quizzes).flatMap(([id, quiz]) => quizTools.problems(id, quiz, core));
   if (wrong.length) stop(`The quizzes have problems:\n  ${wrong.join('\n  ')}`);
 
@@ -273,12 +275,12 @@ async function build() {
     const course = readCourse(language.dir);
     const lessons = course.flatMap(c => c.lessons);
     if (lessons.length !== algorithms) stop(`${language.code}: the course lists ${lessons.length} lessons, but Stepgraph has ${algorithms} Learn pages`);
-    homePage(language, course, quizzes);
+    homePage(language, course);
     settingsPage(language);
     simulatorPage(language);
     for (const lesson of lessons) {
-      lessonPage(language, lesson, Boolean(quizzes[lesson.id]));
-      if (quizzes[lesson.id]) quizPage(language, lesson, quizzes[lesson.id]);
+      lessonPage(language, lesson);
+      quizPage(language, lesson, quizzes[lesson.id]);
     }
   }
 

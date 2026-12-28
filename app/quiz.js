@@ -52,7 +52,7 @@
     $('quizKind').textContent = q.kind === 'next' ? text.kindNext : text.kindConcept;
     $('quizBar').style.width = `${(100 * current) / total}%`;
     $('quizAsk').textContent = q.ask;
-    $('quizChoices').classList.toggle('short', q.choices.every(choice => choice.length <= 3));
+    $('quizChoices').classList.toggle('short', q.choices.every(choice => choice.replace(/[\u2066\u2069]/g, '').length <= 3));
     $('quizChoices').replaceChildren(...q.choices.map((choice, i) => {
       const button = document.createElement('button');
       button.type = 'button';

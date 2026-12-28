@@ -40,6 +40,12 @@ function helpers(trace) {
   };
   const CURRENT = trace.nodeStates.indexOf('current');
   return {
+    // The part of a step's message that the pattern captures.
+    read: (step, pattern) => {
+      const match = trace.steps[step].msg.match(pattern);
+      if (!match) throw new Error(`step ${step} does not say ${pattern}: "${trace.steps[step].msg}"`);
+      return match[1] ?? match[0];
+    },
     label: (step, vertex) => trace.steps[step].nl[only(nodes(step).flatMap((n, i) => (n.label === vertex ? [i] : [])), `vertex ${vertex}`)],
     panel: (step, i) => trace.steps[step].panels[i].items,
     current: step => nodes(step)[only(trace.steps[step].ns.flatMap((s, i) => (s === CURRENT ? [i] : [])), 'current vertex')].label,
@@ -69,8 +75,10 @@ function questionProblems(q, trace) {
   }
   if (!ARABIC.test(q.ar.ask) || !ARABIC.test(q.ar.why)) found.push('the Arabic text is not Arabic');
   if (q.en.choices.length !== q.ar.choices.length) found.push('the languages have different numbers of choices');
-  // A letter or a number is the same in both languages; words are not.
-  q.en.choices.forEach((c, n) => { if (/[a-z]{2}/.test(c) && !ARABIC.test(q.ar.choices[n] || '')) found.push(`choice ${n + 1} is not translated`); });
+  // Letters, numbers, O(log n) and words written in the picture are the same in both languages; other words are not.
+  const at = trace.steps[q.kind === 'next' && trace.steps[q.pause] ? q.pause : 0];
+  const inPicture = new Set([...trace.views[at.view || 0].nodes.map(n => n.label), ...at.nl]);
+  q.en.choices.forEach((c, n) => { if (/[a-z]{2}/.test(c.replace(/O\([^)]*\)/g, '')) && !inPicture.has(c) && !ARABIC.test(q.ar.choices[n] || '')) found.push(`choice ${n + 1} is not translated`); });
   const marked = q.en.choices[q.answer];
   if (!marked) found.push('the answer is not one of the choices');
 
@@ -80,7 +88,7 @@ function questionProblems(q, trace) {
     return [...found, `steps ${q.pause} to ${q.to} are outside the run, which has ${trace.steps.length} steps`];
   }
   const { nodes } = trace.views[trace.steps[q.pause].view || 0], { labels = [], cols = [] } = q.focus || {};
-  if (!labels.length && !cols.length) found.push('focus names no part of the picture');
+  if (!q.focus) found.push('focus is missing; {} shows the whole picture');
   for (const label of labels) if (!nodes.some(n => n.label === label)) found.push(`focus: there is no "${label}" in the picture`);
   for (const col of cols) if (!nodes.some(n => n.x === col)) found.push(`focus: there is no column ${col} in the picture`);
   try {
@@ -93,8 +101,12 @@ function questionProblems(q, trace) {
 }
 
 // What the quiz page needs, in one language. Formulas in Arabic text are kept left to right.
+// Stepgraph isolates formulas in Arabic text; numbers with a sign and points such as (45, 37.5) flip too.
+const SIGNED = /\u2066[^\u2069]*\u2069|\([+-]?\d+(?:\.\d+)?, [+-]?\d+(?:\.\d+)?\)|(?<![\w)])[+-]\d+(?:\.\d+)?/g;
+const leftToRight = text => I18N.isolate(text).replace(SIGNED, run => (run[0] === '\u2066' ? run : `\u2066${run}\u2069`));
+
 function pageData(id, quiz, language) {
-  const text = language === 'ar' ? I18N.isolate : String;
+  const text = language === 'ar' ? leftToRight : String;
   return {
     id,
     run: quiz.run,
